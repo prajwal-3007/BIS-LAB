@@ -1,0 +1,365 @@
+
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib.widgets import Slider
+from matplotlib.patches import Polygon, Circle
+
+# ==========================================
+# 1. SOLAR PANEL CONFIGURATION
+# ==========================================
+
+AREA = 2.0
+EFFICIENCY = 0.20
+
+initial_angle = 30
+initial_sunlight = 800
+initial_elevation = 45
+
+
+# ==========================================
+# 2. ELECTRICITY CALCULATION
+# ==========================================
+
+def calculate_power(angle, intensity, elevation):
+
+    # Calculate the ideal panel angle
+    best_angle = 90 - elevation
+
+    # Find difference between actual and ideal angle
+    difference = abs(angle - best_angle)
+
+    # Calculate electricity produced
+    power = (
+        intensity
+        * AREA
+        * EFFICIENCY
+        * np.cos(np.radians(difference))
+    )
+
+    return max(0, power)
+
+
+# ==========================================
+# 3. CREATE MAIN DASHBOARD
+# ==========================================
+
+plt.close("all")
+
+fig = plt.figure(figsize=(13, 9))
+
+fig.suptitle(
+    "SOLAR PANEL OPTIMIZATION SYSTEM",
+    fontsize=19,
+    fontweight="bold"
+)
+
+# Solar panel visualization
+ax1 = fig.add_axes([0.05, 0.38, 0.42, 0.48])
+
+# Electricity graph
+ax2 = fig.add_axes([0.55, 0.42, 0.40, 0.40])
+
+
+# ==========================================
+# 4. DRAW SOLAR PANEL AND SUN
+# ==========================================
+
+ax1.set_title("Solar Panel Visualization", fontsize=14)
+
+ax1.set_xlim(0, 10)
+ax1.set_ylim(0, 9)
+ax1.set_aspect("equal")
+ax1.axis("off")
+
+# Ground
+ax1.plot([0, 10], [1, 1], linewidth=3)
+
+# Draw sun
+sun = Circle(
+    (8, 7),
+    0.5,
+    color="orange"
+)
+
+ax1.add_patch(sun)
+
+# Draw solar panel
+panel = Polygon(
+    [[3, 2], [7, 2], [7, 2.2], [3, 2.2]],
+    closed=True,
+    facecolor="skyblue",
+    edgecolor="black",
+    linewidth=2
+)
+
+ax1.add_patch(panel)
+
+# Sunlight rays
+rays = []
+
+for i in range(5):
+
+    ray, = ax1.plot(
+        [],
+        [],
+        color="orange",
+        linestyle="--",
+        linewidth=2
+    )
+
+    rays.append(ray)
+
+
+# ==========================================
+# 5. CREATE ELECTRICITY GRAPH
+# ==========================================
+
+ax2.set_title(
+    "Panel Angle vs Electricity Production",
+    fontsize=13
+)
+
+ax2.set_xlabel("Panel Angle (Degrees)")
+ax2.set_ylabel("Electricity (Watts)")
+
+ax2.set_xlim(0, 90)
+ax2.grid(True, alpha=0.3)
+
+angles = np.linspace(0, 90, 181)
+
+power_line, = ax2.plot(
+    angles,
+    np.zeros_like(angles),
+    linewidth=3,
+    label="Power production"
+)
+
+current_point, = ax2.plot(
+    [],
+    [],
+    "ro",
+    markersize=9,
+    label="Current angle"
+)
+
+best_line = ax2.axvline(
+    45,
+    color="green",
+    linestyle="--",
+    linewidth=2,
+    label="Optimal angle"
+)
+
+ax2.legend()
+
+
+# ==========================================
+# 6. DISPLAY CURRENT RESULTS
+# ==========================================
+
+info = fig.text(
+    0.5,
+    0.32,
+    "",
+    ha="center",
+    fontsize=13,
+    fontweight="bold"
+)
+
+status = fig.text(
+    0.5,
+    0.27,
+    "",
+    ha="center",
+    fontsize=12
+)
+
+
+# ==========================================
+# 7. CREATE INTERACTIVE SLIDERS
+# ==========================================
+
+angle_ax = fig.add_axes([0.20, 0.19, 0.65, 0.025])
+
+light_ax = fig.add_axes([0.20, 0.13, 0.65, 0.025])
+
+sun_ax = fig.add_axes([0.20, 0.07, 0.65, 0.025])
+
+
+angle_slider = Slider(
+    angle_ax,
+    "Panel Angle",
+    0,
+    90,
+    valinit=initial_angle
+)
+
+light_slider = Slider(
+    light_ax,
+    "Sunlight Intensity",
+    0,
+    1200,
+    valinit=initial_sunlight
+)
+
+sun_slider = Slider(
+    sun_ax,
+    "Sun Elevation",
+    5,
+    90,
+    valinit=initial_elevation
+)
+
+
+# ==========================================
+# 8. UPDATE FUNCTION
+# ==========================================
+
+def update(value):
+
+    # Read slider values
+    angle = angle_slider.val
+
+    intensity = light_slider.val
+
+    elevation = sun_slider.val
+
+    # Find optimal angle
+    optimal_angle = 90 - elevation
+
+    # Calculate current electricity
+    power = calculate_power(
+        angle,
+        intensity,
+        elevation
+    )
+
+    # Calculate electricity for every possible angle
+    powers = []
+
+    for a in angles:
+
+        p = calculate_power(
+            a,
+            intensity,
+            elevation
+        )
+
+        powers.append(p)
+
+    # Update electricity graph
+    power_line.set_ydata(powers)
+
+    current_point.set_data(
+        [angle],
+        [power]
+    )
+
+    # Update optimal angle indicator
+    best_line.set_xdata(
+        [optimal_angle, optimal_angle]
+    )
+
+    # Update graph scale
+    max_power = AREA * EFFICIENCY * intensity
+
+    ax2.set_ylim(
+        0,
+        max(100, max_power * 1.15)
+    )
+
+    # ======================================
+    # UPDATE SOLAR PANEL ILLUSTRATION
+    # ======================================
+
+    center_x = 5
+    center_y = 2
+
+    length = 4
+
+    rad = np.radians(angle)
+
+    # Calculate panel endpoints
+    x1 = center_x - (length / 2) * np.cos(rad)
+
+    y1 = center_y + (length / 2) * np.sin(rad)
+
+    x2 = center_x + (length / 2) * np.cos(rad)
+
+    y2 = center_y - (length / 2) * np.sin(rad)
+
+    thickness = 0.2
+
+    panel.set_xy([
+        [x1, y1],
+        [x2, y2],
+        [x2, y2 + thickness],
+        [x1, y1 + thickness]
+    ])
+
+    # ======================================
+    # UPDATE SUNLIGHT RAYS
+    # ======================================
+
+    for i, ray in enumerate(rays):
+
+        start_x = 8 - i * 0.7
+
+        end_x = start_x - 3
+
+        start_y = 7
+
+        end_y = start_y - 3 * np.tan(
+            np.radians(elevation)
+        )
+
+        ray.set_data(
+            [start_x, end_x],
+            [start_y, end_y]
+        )
+
+    # ======================================
+    # DISPLAY ELECTRICITY RESULTS
+    # ======================================
+
+    info.set_text(
+        f"POWER GENERATED: {power:.2f} W"
+    )
+
+    if power > 0:
+
+        efficiency_percentage = (
+            power / max_power
+        ) * 100 if max_power > 0 else 0
+
+    else:
+
+        efficiency_percentage = 0
+
+    status.set_text(
+        f"Current Angle: {angle:.1f}°   |   "
+        f"Optimal Angle: {optimal_angle:.1f}°   |   "
+        f"Production: {efficiency_percentage:.1f}%"
+    )
+
+    fig.canvas.draw_idle()
+
+
+# ==========================================
+# 9. CONNECT SLIDERS TO UPDATE FUNCTION
+# ==========================================
+
+angle_slider.on_changed(update)
+
+light_slider.on_changed(update)
+
+sun_slider.on_changed(update)
+
+
+# ==========================================
+# 10. INITIALIZE DASHBOARD
+# ==========================================
+
+update(None)
+
+plt.show()

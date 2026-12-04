@@ -1,0 +1,181 @@
+import numpy as np
+
+# -----------------------------------------
+# 1. CITY DATA
+# -----------------------------------------
+
+total_buses = 20
+
+route_names = [
+    "City Center",
+    "Residential + College",
+    "Outlying + Hospital"
+]
+
+# Estimated passenger demand per hour
+demand = np.array([1000, 600, 250])
+
+# Time needed for one complete bus trip cycle (minutes)
+cycle_time = np.array([60, 50, 40])
+
+# Every route must receive at least 3 buses
+min_buses = 3
+
+# -----------------------------------------
+# 2. CALCULATE WAITING TIME
+# -----------------------------------------
+
+def waiting_times(buses):
+    # Average waiting time = half the bus arrival interval
+    headway = cycle_time / buses
+    return headway / 2
+
+
+# -----------------------------------------
+# 3. FITNESS FUNCTION
+# -----------------------------------------
+
+def fitness(position):
+    # Convert PSO's continuous position to bus numbers
+    buses = np.maximum(
+        np.round(position).astype(int),
+        min_buses
+    )
+
+    # Ensure the total fleet is exactly 20
+    while buses.sum() > total_buses:
+        possible = np.where(buses > min_buses)[0]
+        route = possible[np.argmax(buses[possible])]
+        buses[route] -= 1
+
+    while buses.sum() < total_buses:
+        route = np.argmin(buses)
+        buses[route] += 1
+
+    waits = waiting_times(buses)
+
+    # Weighted Average waiting time across all passengers
+    average_wait = np.average(waits, weights=demand)
+
+    # Penalize large differences in waiting time
+    fairness_penalty = np.std(waits)
+
+    # Lower fitness means a better allocation
+    score = average_wait + 0.5 * fairness_penalty
+
+    return score
+
+
+# -----------------------------------------
+# 4. PARTICLE SWARM OPTIMIZATION
+# -----------------------------------------
+
+np.random.seed(42)
+
+particles = 30
+iterations = 100
+
+# PSO parameters
+w = 0.7       # Inertia: retain previous movement
+c1 = 1.5      # Personal best influence
+c2 = 1.5      # Swarm best influence
+
+# Each particle represents a bus allocation
+positions = np.random.uniform(
+    3, total_buses - 6, (particles, 3)
+)
+
+velocities = np.zeros((particles, 3))
+
+personal_best = positions.copy()
+personal_scores = np.array(
+    [fitness(p) for p in positions]
+)
+
+best_index = np.argmin(personal_scores)
+global_best = personal_best[best_index].copy()
+global_score = personal_scores[best_index]
+
+# Main PSO loop
+for iteration in range(iterations):
+
+    for i in range(particles):
+
+        r1 = np.random.rand(3)
+        r2 = np.random.rand(3)
+
+        # Update particle velocity
+        velocities[i] = (
+            w * velocities[i]
+            + c1 * r1 * (personal_best[i] - positions[i])
+            + c2 * r2 * (global_best - positions[i])
+        )
+
+        # Update particle position
+        positions[i] += velocities[i]
+
+        # Keep positions within reasonable bounds
+        positions[i] = np.clip(
+            positions[i], 3, total_buses - 6
+        )
+
+        # Evaluate new allocation
+        score = fitness(positions[i])
+
+        # Update personal best
+        if score < personal_scores[i]:
+            personal_best[i] = positions[i].copy()
+            personal_scores[i] = score
+
+    # Update global best
+    best_index = np.argmin(personal_scores)
+
+    if personal_scores[best_index] < global_score:
+        global_best = personal_best[best_index].copy()
+        global_score = personal_scores[best_index]
+
+    if (iteration + 1) % 20 == 0:
+        print(
+            f"Iteration {iteration + 1}: "
+            f"Best fitness = {global_score:.2f}"
+        )
+
+
+# -----------------------------------------
+# 5. DISPLAY THE FINAL SOLUTION
+# -----------------------------------------
+
+# Convert the best particle to a valid allocation
+best_buses = np.maximum(
+    np.round(global_best).astype(int),
+    min_buses
+)
+
+while best_buses.sum() > total_buses:
+    possible = np.where(best_buses > min_buses)[0]
+    route = possible[np.argmax(best_buses[possible])]
+    best_buses[route] -= 1
+
+while best_buses.sum() < total_buses:
+    route = np.argmin(best_buses)
+    best_buses[route] += 1
+
+waits = waiting_times(best_buses)
+
+print("\nOPTIMIZED BUS ALLOCATION")
+print("-" * 45)
+
+for i in range(3):
+    print(
+        f"{route_names[i]}: "
+        f"{best_buses[i]} buses, "
+        f"average wait = {waits[i]:.2f} minutes"
+    )
+
+print("\nTotal buses:", best_buses.sum())
+print("Final fitness:", fitness(best_buses))
+print(
+    "Passenger-weighted average waiting time:",
+    f"{np.average(waits, weights=demand):.2f} minutes"
+)
+

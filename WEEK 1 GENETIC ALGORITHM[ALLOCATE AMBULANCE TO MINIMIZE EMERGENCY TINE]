@@ -1,0 +1,68 @@
+import random
+
+# Travel time from 4 stations to 5 areas (minutes)
+# times = [
+#     [2, 4, 8, 12, 15],  # Station 1
+#     [6, 3, 5, 10, 12],  # Station 2
+#     [10, 7, 3, 4, 8],   # Station 3
+#     [14, 11, 8, 3, 2]   # Station 4
+# ]
+times = [
+    [8, 10, 9, 12, 15],  # Station 1
+    [6, 3, 5, 10, 12],   # Station 2
+    [10, 7, 3, 4, 8],    # Station 3
+    [14, 11, 8, 9, 10]   # Station 4
+]
+# Select 2 ambulance stations randomly
+def create_solution():
+    return sorted(random.sample(range(4), 2))
+
+# Calculate total response time
+def fitness(solution):
+    total = 0
+    for area in range(5):
+        time = min(times[s][area] for s in solution)
+        total += time
+    return total
+
+# Generate initial solutions
+population = [create_solution() for _ in range(6)]
+
+# Genetic Algorithm
+for generation in range(20):
+
+    # Select the best solution
+    population.sort(key=fitness)
+    best = population[0]
+
+    # Create new solutions using mutation
+    new_population = [best]
+
+    while len(new_population) < 6:
+        child = best.copy()
+
+        # Mutation: change one station
+        position = random.randint(0, 1)
+        new_station = random.randint(0, 3)
+
+        child[position] = new_station
+
+        # Keep two different stations
+        child = sorted(set(child))
+        while len(child) < 2:
+            child.append(random.choice(
+                [s for s in range(4) if s not in child]
+            ))
+        child = sorted(child)
+
+        new_population.append(child)
+
+    population = new_population
+
+# Display best result
+best = min(population, key=fitness)
+
+print("Best ambulance stations:",
+      [s + 1 for s in best])
+print("Total response time:",
+      fitness(best), "minutes")

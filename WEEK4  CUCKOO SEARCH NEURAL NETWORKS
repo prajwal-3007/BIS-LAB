@@ -1,0 +1,75 @@
+import math
+import random
+
+# Training data
+data = [
+    ([1, 2], 0),
+    ([2, 3], 0),
+    ([5, 7], 1),
+    ([8, 9], 1)
+]
+#activation function used in neural networks[0,1]
+def sigmoid(x):
+    return 1 / (1 + math.exp(-max(-50, min(50, x))))
+
+# Calculate prediction error for a nest
+def fitness(nest):
+    w1, w2, bias = nest
+    error = 0
+
+    for inputs, target in data:
+        x1, x2 = inputs
+        prediction = sigmoid(w1*x1 + w2*x2 + bias)
+        error += (target - prediction) ** 2
+
+    return error
+
+# Create 10 random nests
+nests = [
+    [random.uniform(-2, 2) for _ in range(3)]
+    for _ in range(10)
+]
+
+# Cuckoo Search
+for iteration in range(100):
+
+    for i in range(len(nests)):
+
+        # Generate a new cuckoo solution
+        new_nest = [
+            value + random.uniform(-0.5, 0.5)
+            for value in nests[i]
+        ]
+
+        # Select a random nest
+        j = random.randrange(len(nests))
+
+        # Keep the better solution
+        if fitness(new_nest) < fitness(nests[j]):
+            nests[j] = new_nest
+
+    # Find the best nest
+    nests.sort(key=fitness)
+
+    # Replace some weaker nests
+    for i in range(5, 10):
+        nests[i] = [
+            random.uniform(-2, 2) for _ in range(3)
+        ]
+
+# Best weights and bias
+best = nests[0]
+w1, w2, bias = best
+
+print("Best Weights:", w1, w2)
+print("Best Bias:", bias)
+print("Minimum Error:", fitness(best))
+
+# Test prediction
+study_hours = 6
+attendance = 8
+
+result = sigmoid(w1*study_hours + w2*attendance + bias)
+
+print("Prediction:", result)
+print("PASS" if result >= 0.5 else "FAIL")

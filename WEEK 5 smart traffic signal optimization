@@ -1,0 +1,273 @@
+import random
+
+# ==================================================
+# STEP 1: START THE PROGRAM
+# Import random module to generate random wolf positions
+# ==================================================
+
+
+# ==================================================
+# STEP 2: INPUT NUMBER OF VEHICLES ON FOUR ROADS
+# ==================================================
+
+vehicles = []
+
+for i in range(4):
+    n = int(input(f"Enter vehicles on Road {i+1}: "))
+    vehicles.append(n)
+
+# Set total signal cycle time and minimum green time
+TOTAL_TIME = 100
+MIN_GREEN = 5
+FLOW_RATE = 1
+
+
+# ==================================================
+# STEP 3: CONVERT WOLF POSITION INTO GREEN SIGNAL TIME
+# Each wolf represents one possible traffic schedule
+# ==================================================
+
+def get_green_times(wolf):
+
+    # Special condition: If no vehicles are present,
+    # allocate 25 seconds to each road
+    if sum(vehicles) == 0:
+        return [25, 25, 25, 25]
+
+    remaining_time = TOTAL_TIME - (4 * MIN_GREEN)
+
+    total = sum(wolf)
+
+    if total == 0:
+        return [25, 25, 25, 25]
+
+    green = []
+
+    # Convert each wolf value into green signal time
+    for value in wolf:
+        time = MIN_GREEN + (value / total) * remaining_time
+        green.append(time)
+
+    return green
+
+
+# ==================================================
+# STEP 4: FITNESS FUNCTION
+# Evaluate each wolf based on average delay
+# and remaining queue length
+# Lower fitness means a better traffic schedule
+# ==================================================
+
+def fitness(wolf):
+
+    green_times = get_green_times(wolf)
+
+    total_delay = 0
+    total_vehicles = sum(vehicles)
+    total_queue = 0
+
+    start_time = 0
+
+    for i in range(4):
+
+        count = vehicles[i]
+        green = green_times[i]
+
+        # Calculate vehicles that can pass during green time
+        served = min(count, int(green * FLOW_RATE))
+
+        # Calculate remaining vehicles in queue
+        remaining = count - served
+
+        # Calculate delay of vehicles that pass
+        delay_served = served * (
+            start_time + served / (2 * FLOW_RATE)
+        )
+
+        # Calculate delay of vehicles left waiting
+        delay_remaining = remaining * TOTAL_TIME
+
+        total_delay += delay_served + delay_remaining
+        total_queue += remaining
+
+        start_time += green
+
+    if total_vehicles == 0:
+        return 0
+
+    # Calculate average delay
+    average_delay = total_delay / total_vehicles
+
+    # Calculate final fitness score
+    score = average_delay + (2 * total_queue)
+
+    return score
+
+
+# ==================================================
+# STEP 5: INITIALIZE WOLVES
+# Create 20 wolves with random possible solutions
+# Each wolf contains four values for four roads
+# ==================================================
+
+NUM_WOLVES = 20
+ITERATIONS = 100
+
+wolves = []
+
+for i in range(NUM_WOLVES):
+
+    wolf = [random.uniform(0.1, 1) for j in range(4)]
+    wolves.append(wolf)
+
+
+# ==================================================
+# STEP 6: GREY WOLF OPTIMIZATION
+# Evaluate all wolves and identify the best three
+# ==================================================
+
+best_wolf = None
+best_score = float("inf")
+
+for iteration in range(ITERATIONS):
+
+    results = []
+
+    # Evaluate the fitness of every wolf
+    for wolf in wolves:
+        score = fitness(wolf)
+        results.append((score, wolf))
+
+    # Sort wolves based on fitness score
+    # Lowest fitness represents the best solution
+    results.sort(key=lambda x: x[0])
+
+    # Identify the three best wolves
+    alpha = results[0][1]  # Best solution
+    beta = results[1][1]   # Second-best solution
+    delta = results[2][1]  # Third-best solution
+
+    # Store the best solution found so far
+    if results[0][0] < best_score:
+        best_score = results[0][0]
+        best_wolf = alpha[:]
+
+    # Reduce exploration factor from 2 to 0
+    # This helps wolves move from exploration to exploitation
+    a = 2 - (2 * iteration / ITERATIONS)
+
+    new_wolves = []
+
+    # ==================================================
+    # STEP 7: UPDATE WOLF POSITIONS
+    # Move every wolf using Alpha, Beta and Delta
+    # ==================================================
+
+    for wolf in wolves:
+
+        new_position = []
+
+        for j in range(4):
+
+            # Calculate new position using Alpha
+            A1 = 2 * a * random.random() - a
+            C1 = 2 * random.random()
+
+            D_alpha = abs(C1 * alpha[j] - wolf[j])
+            X1 = alpha[j] - A1 * D_alpha
+
+            # Calculate new position using Beta
+            A2 = 2 * a * random.random() - a
+            C2 = 2 * random.random()
+
+            D_beta = abs(C2 * beta[j] - wolf[j])
+            X2 = beta[j] - A2 * D_beta
+
+            # Calculate new position using Delta
+            A3 = 2 * a * random.random() - a
+            C3 = 2 * random.random()
+
+            D_delta = abs(C3 * delta[j] - wolf[j])
+            X3 = delta[j] - A3 * D_delta
+
+            # Take the average of three leader positions
+            new_value = (X1 + X2 + X3) / 3
+
+            # Restrict wolf values within allowed limits
+            new_value = max(0.01, min(1, new_value))
+
+            new_position.append(new_value)
+
+        new_wolves.append(new_position)
+
+    # Replace old wolves with updated wolves
+    wolves = new_wolves
+
+
+# ==================================================
+# STEP 8: SELECT THE BEST TRAFFIC SIGNAL SCHEDULE
+# Convert the best wolf into green signal timings
+# ==================================================
+
+green_times = get_green_times(best_wolf)
+
+
+# ==================================================
+# STEP 9: DISPLAY OPTIMIZED TRAFFIC SIGNAL RESULTS
+# ==================================================
+
+print("\n========== OPTIMIZED TRAFFIC SIGNAL ==========")
+
+total_queue = 0
+start_time = 0
+total_delay = 0
+total_vehicles = sum(vehicles)
+
+for i in range(4):
+
+    green = green_times[i]
+
+    # Calculate vehicles passed and remaining queue
+    served = min(vehicles[i], int(green * FLOW_RATE))
+    remaining = vehicles[i] - served
+
+    # Calculate waiting delay
+    delay_served = served * (
+        start_time + served / (2 * FLOW_RATE)
+    )
+
+    delay_remaining = remaining * TOTAL_TIME
+
+    total_delay += delay_served + delay_remaining
+    total_queue += remaining
+
+    print(f"\nRoad {i+1}")
+    print("Vehicles waiting :", vehicles[i])
+    print("Green time       :", round(green, 2), "seconds")
+    print("Start time       :", round(start_time, 2), "seconds")
+    print("End time         :", round(start_time + green, 2), "seconds")
+    print("Vehicles passed  :", served)
+    print("Remaining queue  :", remaining)
+
+    start_time += green
+
+
+# ==================================================
+# STEP 10: DISPLAY FINAL PERFORMANCE
+# ==================================================
+
+print("\n========== FINAL RESULT ==========")
+
+print("Total green time :", round(sum(green_times), 2), "seconds")
+print("Total queue left :", total_queue)
+
+if total_vehicles > 0:
+    print("Average delay    :", round(total_delay / total_vehicles, 2), "seconds")
+else:
+    print("Average delay    : 0 seconds")
+
+print("Best fitness     :", round(best_score, 2))
+
+# ==================================================
+# STEP 11: STOP THE PROGRAM
+# ==================================================

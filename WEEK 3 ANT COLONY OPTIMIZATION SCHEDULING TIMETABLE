@@ -1,0 +1,168 @@
+import random
+
+# Fixed college data
+subjects = ["Java", "DBMS", "Python"]
+batches = ["Batch 1", "Batch 2"]
+rooms = ["Room 1", "Room 2"]
+faculty = ["Teacher 1", "Teacher 2"]
+
+days = ["Monday", "Tuesday", "Wednesday"]
+slots = ["9-10 AM", "10-11 AM", "11-12 PM"]
+
+# ACO settings
+ants = 10
+iterations = 30
+evaporation = 0.5
+
+# Each subject is assigned to each batch
+classes = []
+
+for batch in batches:
+    for subject in subjects:
+        classes.append((subject, batch))
+
+# Initialize pheromone
+pheromone = {}
+
+for subject, batch in classes:
+    pheromone[(subject, batch)] = [1.0] * (
+        len(days) * len(slots)
+    )
+
+best_timetable = []
+best_score = float("inf")
+
+# ACO algorithm
+for iteration in range(iterations):
+
+    for ant in range(ants):
+
+        timetable = []
+        used = set()
+        clashes = 0
+
+        for subject, batch in classes:
+
+            # Find available time slots
+            available = []
+
+            for i in range(len(days) * len(slots)):
+                if i not in used:
+                    available.append(i)
+
+            if not available:
+                clashes += 1
+                continue
+
+            # Select slot using pheromone
+            weights = [
+                pheromone[(subject, batch)][i]
+                for i in available
+            ]
+ 
+            chosen = random.choices(
+                available, weights=weights
+            )[0]
+
+            used.add(chosen)
+
+            day = days[chosen // len(slots)]
+            time = slots[chosen % len(slots)]
+
+            room = random.choice(rooms)
+            teacher = random.choice(faculty)
+
+            # Check resource clashes
+            for item in timetable:
+                if item[1] == day and item[2] == time:
+
+                    if item[3] == room:
+                        clashes += 1
+
+                    if item[4] == teacher:
+                        clashes += 1
+
+                    if item[5] == batch:
+                        clashes += 1
+
+            timetable.append([
+                subject, day, time, room, teacher, batch
+            ])
+
+        # Calculate score
+        score = clashes
+
+        if len(timetable) < len(classes):
+            score += 100
+
+        if score < best_score:
+            best_score = score
+            best_timetable = timetable.copy()
+
+        # Evaporate pheromone
+        for key in pheromone:
+            for i in range(len(pheromone[key])):
+                pheromone[key][i] *= (1 - evaporation)
+
+        # Deposit pheromone on better schedules
+        for item in timetable:
+            key = (item[0], item[5])
+
+            day_index = days.index(item[1])
+            time_index = slots.index(item[2])
+
+            index = day_index * len(slots) + time_index
+
+            pheromone[key][index] += 1 / (1 + score)
+
+
+
+
+# Display two separate timetables
+
+for batch in batches:
+
+    print("\n" + "=" * 65)
+    print("                 TIMETABLE:", batch)
+    print("=" * 65)
+
+    # Table headings
+    print(f"{'Day':<15}", end="")
+
+    for time in slots:
+        print(f"{time:<17}", end="")
+
+    print()
+    print("-" * 65)
+
+    # Display each day
+    for day in days:
+
+        print(f"{day:<15}", end="")
+
+        for time in slots:
+
+            found = False
+
+            for item in best_timetable:
+
+                subject, d, t, room, teacher, b = item
+
+                if d == day and t == time and b == batch:
+
+                    print(f"{subject} ({room})", end="\t")
+                    found = True
+                    break
+
+            if not found:
+                print("Free", end="\t\t")
+
+        print()
+
+    print("-" * 65)
+
+print("\nTotal classes scheduled:", len(best_timetable))
+print("Clash score:", best_score)
+
+if best_score == 0:
+    print("Result: Clash-free timetable!")
